@@ -11,6 +11,20 @@ vLLM, LiteLLM, Kong, …). For a generic custom provider (`"package": "@opencode
 there is no built-in discovery: without this plugin you must enumerate `providers.<id>.models`
 yourself, and re-edit the config every time the gateway adds a model.
 
+## Why this exists
+
+Existing discovery plugins — for example
+[yuhp/opencode-models-discovery](https://github.com/yuhp/opencode-models-discovery) — work,
+but they have a timing problem. When you start a conversation in T3 Code, OpenCode can
+error out saying the third-party model does not exist. Resubmitting the prompt a second
+time then works. The model list was not ready when the first request resolved against it.
+
+This plugin fixes that by discovering and registering models at service start (plugin
+`setup`), before any session needs them, and keeping the registry warm with periodic
+refresh plus a last-good cache. You should not need the second submit.
+
+## What it does
+
 This plugin fills that gap:
 
 1. At service start (plugin `setup`), it fetches `GET <baseURL>/models` from each configured
