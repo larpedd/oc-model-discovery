@@ -173,7 +173,7 @@ Per-provider (`options.providers[]`):
 | `defaultCapabilities` | `{tools: true, input: ["text","image"], output: ["text"]}` | Applied when a gateway reports nothing. |
 | `models` | — | Per-model overrides keyed by catalog or upstream ID (below). |
 | `fallbackModels` | — | Upstream IDs registered with defaults/overrides only if discovery returns nothing. |
-| `effortLevels` | auto | Effort variants (`body.reasoning_effort`) for discovered models. String array (e.g. `["minimal","high"]`): attached to every model. `false`: never. Unset: `low/medium/high` attached when the entry signals reasoning support. |
+| `effortLevels` | auto | Effort variants (`body.reasoning_effort`) for discovered models. String array (e.g. `["default","minimal","high"]`): attached to every model. `"default"` sends no `reasoning_effort` (provider default). `false`: never. Unset: `default/low/medium/high` attached when the entry signals reasoning support. |
 
 Per-model overrides (`models.<id>`): `name`, `modelID`, `type`, `family`, `package`,
 `limit {context,input,output}` (field-wise), `capabilities {tools,input,output,temperature,freeform}`
@@ -207,9 +207,10 @@ Per entry the plugin reads, when present:
   (per token, ×1e6), `cost {input,output}`, flat `*_price` fields. Unknown cache pricing
   is billed at the input rate (OpenCode's LiteLLM convention).
 - **Effort variants**: entries whose `supported_parameters` includes `reasoning` /
-  `reasoning_effort` (or that set a truthy `reasoning` field) get `low/medium/high`
-  variants sending `reasoning_effort` in the request body. Control with the per-provider
-  `effortLevels` option; a per-model `variants` override replaces the generated set.
+  `reasoning_effort` (or that set a truthy `reasoning` field) get `default/low/medium/high`
+  variants. `default` sends no `reasoning_effort` (provider default applies); others send it
+  in the request body. Control with the per-provider `effortLevels` option; a per-model
+  `variants` override replaces the generated set.
 - **Release**: `created` (epoch s/ms or date string).
 
 Fields a gateway did not report never overwrite values an existing catalog/config model

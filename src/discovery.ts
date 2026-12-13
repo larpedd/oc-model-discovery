@@ -3,8 +3,11 @@ import { Model, Provider } from "@opencode/plugin"
 /** Runtime package used when a discovered provider is not already in the config. */
 export const DEFAULT_PACKAGE = "@opencode/ai/providers/openai-compatible"
 
-/** Effort levels generated for models whose entry signals reasoning support. */
-export const DEFAULT_EFFORT_LEVELS = ["low", "medium", "high"]
+/**
+ * Effort levels generated for models whose entry signals reasoning support.
+ * `"default"` sends no `reasoning_effort` — upstream provider default applies.
+ */
+export const DEFAULT_EFFORT_LEVELS = ["default", "low", "medium", "high"]
 
 export const DEFAULT_REFRESH_MS = 10 * 60_000
 export const DEFAULT_TIMEOUT_MS = 10_000
@@ -88,7 +91,8 @@ export interface ProviderTargetOptions {
   /**
    * Effort variants (`body.reasoning_effort`) for discovered models.
    * String array: attach these levels to every model. `false`: never.
-   * Unset: auto — attach `low/medium/high` when the entry signals reasoning support.
+   * `"default"`: variant with no body — no `reasoning_effort` sent, provider default applies.
+   * Unset: auto — attach `default/low/medium/high` when the entry signals reasoning support.
    */
   effortLevels?: string[] | false
 }
@@ -553,8 +557,9 @@ function effortVariants(entry: LooseRecord, target: ResolvedTarget): Model.Info[
     target.effortLevels ??
     (target.detectEffort && entrySignalsReasoning(entry) ? DEFAULT_EFFORT_LEVELS : undefined)
   if (!levels || levels.length === 0) return undefined
-  return levels.map(
-    (level) => ({ id: level, body: { reasoning_effort: level } }),
+  return levels.map((level) =>
+    // ponytail: unspecified effort = variant with no body; provider default applies. `settings.reasoningEffort`/`body` set elsewhere still wins.
+    level === "default" ? { id: level } : { id: level, body: { reasoning_effort: level } },
   ) as unknown as Model.Info["variants"]
 }
 

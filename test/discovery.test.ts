@@ -125,6 +125,7 @@ describe("toModelInfos mapping", () => {
     const t = target({ id: "x" })
     const reasoning = toModelInfos("x", [{ id: "r", supported_parameters: ["reasoning", "tools"] }], t)
     assert.deepEqual(reasoning[0].variants, [
+      { id: "default" },
       { id: "low", body: { reasoning_effort: "low" } },
       { id: "medium", body: { reasoning_effort: "medium" } },
       { id: "high", body: { reasoning_effort: "high" } },
@@ -137,6 +138,11 @@ describe("toModelInfos mapping", () => {
     const explicit = toModelInfos("x", [{ id: "a" }], target({ id: "x", effortLevels: ["minimal", "high"] }))
     assert.deepEqual(explicit[0].variants, [
       { id: "minimal", body: { reasoning_effort: "minimal" } },
+      { id: "high", body: { reasoning_effort: "high" } },
+    ])
+    const withDefault = toModelInfos("x", [{ id: "a" }], target({ id: "x", effortLevels: ["default", "high"] }))
+    assert.deepEqual(withDefault[0].variants, [
+      { id: "default" },
       { id: "high", body: { reasoning_effort: "high" } },
     ])
     const off = toModelInfos(
