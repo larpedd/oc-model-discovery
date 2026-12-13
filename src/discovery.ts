@@ -3,6 +3,9 @@ import { Model, Provider } from "@opencode/plugin"
 /** Runtime package used when a discovered provider is not already in the config. */
 export const DEFAULT_PACKAGE = "@opencode/ai/providers/openai-compatible"
 
+/** Effort levels generated for models whose entry signals reasoning support. */
+export const DEFAULT_EFFORT_LEVELS = ["low", "medium", "high"]
+
 export const DEFAULT_REFRESH_MS = 10 * 60_000
 export const DEFAULT_TIMEOUT_MS = 10_000
 export const DEFAULT_USER_AGENT = "opencode-model-discovery/1.0"
@@ -82,6 +85,12 @@ export interface ProviderTargetOptions {
   models?: Record<string, ModelOverride>
   /** Upstream model IDs registered (with defaults/overrides) only if discovery returns nothing. */
   fallbackModels?: string[]
+  /**
+   * Effort variants (`body.reasoning_effort`) for discovered models.
+   * String array: attach these levels to every model. `false`: never.
+   * Unset: auto — attach `low/medium/high` when the entry signals reasoning support.
+   */
+  effortLevels?: string[] | false
 }
 
 /** Fully resolved provider ready to fetch from. Secrets live here; never log this object. */
@@ -116,6 +125,10 @@ export interface ResolvedTarget {
   defaultCapabilities: Model.Capabilities
   overrides: Record<string, ModelOverride>
   fallbackModels: string[]
+  /** Explicit effort levels attached to every discovered model (overrides detection). */
+  effortLevels?: string[]
+  /** Whether entries signalling reasoning support get default effort levels. */
+  detectEffort: boolean
 }
 
 export interface PluginSettings {
@@ -345,6 +358,10 @@ export function buildResolvedTarget(
     defaultCapabilities,
     overrides: opts.models ?? {},
     fallbackModels: opts.fallbackModels ?? [],
+    ...(opts.effortLevels !== false && Array.isArray(opts.effortLevels) && opts.effortLevels.length > 0
+      ? { effortLevels: opts.effortLevels.filter((level): level is string => typeof level === "string" && level.length > 0) }
+      : {}),
+    detectEffort: opts.effortLevels === undefined,
   }
 }
 
@@ -524,6 +541,23 @@ function entryCapabilities(entry: LooseRecord, target: ResolvedTarget): Model.Ca
   return caps
 }
 
+function entrySignalsReasoning(entry: LooseRecord): boolean {
+  const params = entry.supported_parameters
+  if (Array.isArray(params) && params.some((p) => p === "reasoning" || p === "reasoning_effort")) return true
+  return entry.reasoning !== undefined && entry.reasoning !== false && entry.reasoning !== null
+}
+
+/** Effort variants for one entry, or undefined when the model gets none. */
+function effortVariants(entry: LooseRecord, target: ResolvedTarget): Model.Info["variants"] | undefined {
+  const levels =
+    target.effortLevels ??
+    (target.detectEffort && entrySignalsReasoning(entry) ? DEFAULT_EFFORT_LEVELS : undefined)
+  if (!levels || levels.length === 0) return undefined
+  return levels.map(
+    (level) => ({ id: level, body: { reasoning_effort: level } }),
+  ) as unknown as Model.Info["variants"]
+}
+
 function applyOverride(model: Model.Info, override: ModelOverride | undefined, released: number): Model.Info {
   if (!override) return model
   const out: Mutable<Model.Info> = { ...model }
@@ -624,6 +658,7 @@ export function toModelInfos(
     const family = stringValue(entry.family)
 
     const entryCost = buildCost(entry)
+    const variants = effortVariants(entry, target)
     const base: Model.Info = {
       ...Model.Info.default(pid, Model.ID.make(catalog)),
       modelID: Model.ID.make(upstream),
@@ -632,6 +667,7 @@ export function toModelInfos(
       time: { released: releasedMs(entry) },
       cost: entryCost,
       limit: { context, output, ...(input && input < context ? { input } : {}) },
+      ...(variants ? { variants } : {}),
       ...(type && type !== "chat" ? { type: type as Model.Info["type"] } : {}),
       ...(family ? { family: Model.Family.make(family) } : {}),
     }

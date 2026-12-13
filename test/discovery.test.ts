@@ -121,6 +121,38 @@ describe("toModelInfos mapping", () => {
     assert.equal(tools[0].capabilities.tools, true)
   })
 
+  it("generates effort variants when the entry signals reasoning, and none otherwise", () => {
+    const t = target({ id: "x" })
+    const reasoning = toModelInfos("x", [{ id: "r", supported_parameters: ["reasoning", "tools"] }], t)
+    assert.deepEqual(reasoning[0].variants, [
+      { id: "low", body: { reasoning_effort: "low" } },
+      { id: "medium", body: { reasoning_effort: "medium" } },
+      { id: "high", body: { reasoning_effort: "high" } },
+    ])
+    const plain = toModelInfos("x", [{ id: "p", supported_parameters: ["tools"] }], t)
+    assert.deepEqual(plain[0].variants, [])
+  })
+
+  it("honours explicit effortLevels and effortLevels: false", () => {
+    const explicit = toModelInfos("x", [{ id: "a" }], target({ id: "x", effortLevels: ["minimal", "high"] }))
+    assert.deepEqual(explicit[0].variants, [
+      { id: "minimal", body: { reasoning_effort: "minimal" } },
+      { id: "high", body: { reasoning_effort: "high" } },
+    ])
+    const off = toModelInfos(
+      "x",
+      [{ id: "r", reasoning: true }],
+      target({ id: "x", effortLevels: false }),
+    )
+    assert.deepEqual(off[0].variants, [])
+  })
+
+  it("lets a per-model variants override replace generated effort variants", () => {
+    const t = target({ id: "x", models: { r: { variants: [{ id: "max", body: { reasoning_effort: "max" } }] } } })
+    const models = toModelInfos("x", [{ id: "r", reasoning: true }], t)
+    assert.deepEqual(models[0].variants, [{ id: "max", body: { reasoning_effort: "max" } }])
+  })
+
   it("skips embeddings unless includeEmbedding is set", () => {
     const entry = { id: "text-embedding-3-small", type: "embedding" }
     assert.equal(toModelInfos("x", [entry], target({ id: "x" })).length, 0)

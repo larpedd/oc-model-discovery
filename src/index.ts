@@ -82,7 +82,9 @@ function applyDiscovered(draft: MutableModelInfo, model: Model.Info, existing: b
     draft.limit = { ...draft.limit, output: draft.limit.context }
   }
   draft.enabled = model.enabled
-  draft.variants = clone(model.variants)
+  // Empty discovered variants must not wipe variants defined in config for an
+  // existing model; generated (or overridden) variants still win.
+  if (!existing || model.variants.length > 0) draft.variants = clone(model.variants)
   if (model.time.released > 0) draft.time = { released: model.time.released }
   if (model.settings) draft.settings = clone(model.settings)
   if (model.headers) draft.headers = { ...model.headers }
